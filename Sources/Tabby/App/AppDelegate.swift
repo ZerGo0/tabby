@@ -16,8 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-    statusItem?.button?.image = NSImage(
-      systemSymbolName: "rectangle.stack", accessibilityDescription: "Tabby")
+    statusItem?.button?.image = MenuBarIcon.make()
     if AXIsProcessTrusted() {
       start()
     } else {

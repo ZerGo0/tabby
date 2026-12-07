@@ -22,6 +22,24 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_DIR/Tabby" "$APP/Contents/MacOS/Tabby"
 cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
+if ! xcrun actool \
+  --compile "$APP/Contents/Resources" \
+  --platform macosx \
+  --minimum-deployment-target 15.0 \
+  --app-icon AppIcon \
+  --standalone-icon-behavior all \
+  --output-partial-info-plist "$ROOT/.build/AppIcon-Info.plist" \
+  --warnings \
+  --errors \
+  "$ROOT/Resources/AppIcon.icon" \
+  > "$ROOT/.build/AppIcon-actool-output.plist"; then
+  echo "Could not compile the app icon."
+  plutil -p "$ROOT/.build/AppIcon-actool-output.plist" || true
+  exit 1
+fi
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 codesign --force --sign "$SIGNING_IDENTITY" "$APP"
+swift "$ROOT/Scripts/verify-app-icon.swift" \
+  "$APP" \
+  "$ROOT/.build/AppIconPreview.png"
 printf 'Built %s\n' "$APP"
