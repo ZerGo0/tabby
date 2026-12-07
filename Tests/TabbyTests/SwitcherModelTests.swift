@@ -5,33 +5,27 @@ import XCTest
 @MainActor
 final class SwitcherModelTests: XCTestCase {
   private func windows(_ count: Int) -> [SwitcherWindow] {
-    (0..<count).map {
-      SwitcherWindow(
-        windowID: CGWindowID($0 + 1), pid: 1, appName: "App", bundleID: nil, title: "\($0)")
+    (0..<count).map { .fixture(windowID: CGWindowID($0 + 1)) }
+  }
+
+  private func presented(_ count: Int, backwards: Bool = false) -> SwitcherModel {
+    let model = SwitcherModel()
+    model.present(windows(count), backwards: backwards)
+    return model
+  }
+
+  func testPresentSelection() {
+    let cases: [(count: Int, backwards: Bool, selected: Int)] = [
+      (3, false, 1), (3, true, 2), (1, false, 0),
+    ]
+    for testCase in cases {
+      let model = presented(testCase.count, backwards: testCase.backwards)
+      XCTAssertEqual(model.selectedIndex, testCase.selected, "\(testCase)")
     }
   }
 
-  func testPresentSelectsSecondWindow() {
-    let model = SwitcherModel()
-    model.present(windows(3), backwards: false)
-    XCTAssertEqual(model.selectedIndex, 1)
-  }
-
-  func testPresentBackwardsSelectsLastWindow() {
-    let model = SwitcherModel()
-    model.present(windows(3), backwards: true)
-    XCTAssertEqual(model.selectedIndex, 2)
-  }
-
-  func testPresentWithOneWindowSelectsIt() {
-    let model = SwitcherModel()
-    model.present(windows(1), backwards: false)
-    XCTAssertEqual(model.selectedIndex, 0)
-  }
-
   func testMoveWrapsInBothDirections() {
-    let model = SwitcherModel()
-    model.present(windows(3), backwards: false)
+    let model = presented(3)
     model.move(by: 2)
     XCTAssertEqual(model.selectedIndex, 0)
     model.move(by: -1)
@@ -39,8 +33,7 @@ final class SwitcherModelTests: XCTestCase {
   }
 
   func testReplaceKeepsSelectionInRange() {
-    let model = SwitcherModel()
-    model.present(windows(3), backwards: true)
+    let model = presented(3, backwards: true)
     model.replace(windows(2))
     XCTAssertEqual(model.selectedIndex, 1)
     model.replace([])
@@ -48,8 +41,7 @@ final class SwitcherModelTests: XCTestCase {
   }
 
   func testSelectIgnoresInvalidIndex() {
-    let model = SwitcherModel()
-    model.present(windows(2), backwards: false)
+    let model = presented(2)
     model.select(5)
     XCTAssertEqual(model.selectedIndex, 1)
   }

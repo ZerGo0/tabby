@@ -30,12 +30,9 @@ final class SettingsTests: XCTestCase {
     let (defaults, suite) = try makeDefaults()
     defer { defaults.removePersistentDomain(forName: suite) }
     let settings = Settings(defaults: defaults)
-    func window(_ bundleID: String?, windowID: CGWindowID?) -> SwitcherWindow {
-      SwitcherWindow(windowID: windowID, pid: 1, appName: "App", bundleID: bundleID, title: "")
-    }
-    XCTAssertFalse(settings.isVisible(window("com.electron.aqua-voice", windowID: 1)))
-    XCTAssertFalse(settings.isVisible(window("com.apple.finder", windowID: nil)))
-    XCTAssertTrue(settings.isVisible(window("com.apple.finder", windowID: 1)))
-    XCTAssertTrue(settings.isVisible(window(nil, windowID: nil)))
+    XCTAssertFalse(settings.isVisible(.fixture(bundleID: "com.electron.aqua-voice")))
+    XCTAssertFalse(settings.isVisible(.fixture(windowID: nil, bundleID: "com.apple.finder")))
+    XCTAssertTrue(settings.isVisible(.fixture(bundleID: "com.apple.finder")))
+    XCTAssertTrue(settings.isVisible(.fixture(windowID: nil)))
   }
 }
