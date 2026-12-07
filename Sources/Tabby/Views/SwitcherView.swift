@@ -7,14 +7,7 @@ struct SwitcherView: View {
   var body: some View {
     ScrollViewReader { proxy in
       ScrollView(.vertical) {
-        VStack(spacing: SwitcherLayout.rowSpacing) {
-          ForEach(Array(model.items.enumerated()), id: \.element.id) { index, window in
-            SwitcherRow(window: window, isSelected: index == model.selectedIndex)
-              .id(window.id)
-              .onTapGesture { onSelect(index) }
-          }
-        }
-        .padding(SwitcherLayout.padding)
+        SwitcherList(model: model, icon: { AppIconCache.icon(for: $0.pid) }, onSelect: onSelect)
       }
       .scrollIndicators(.never)
       .onChange(of: model.selectedIndex) {
@@ -24,13 +17,31 @@ struct SwitcherView: View {
   }
 }
 
+struct SwitcherList: View {
+  let model: SwitcherModel
+  let icon: (SwitcherWindow) -> NSImage
+  let onSelect: (Int) -> Void
+
+  var body: some View {
+    VStack(spacing: SwitcherLayout.rowSpacing) {
+      ForEach(Array(model.items.enumerated()), id: \.element.id) { index, window in
+        SwitcherRow(window: window, icon: icon(window), isSelected: index == model.selectedIndex)
+          .id(window.id)
+          .onTapGesture { onSelect(index) }
+      }
+    }
+    .padding(SwitcherLayout.padding)
+  }
+}
+
 private struct SwitcherRow: View {
   let window: SwitcherWindow
+  let icon: NSImage
   let isSelected: Bool
 
   var body: some View {
     HStack(spacing: SwitcherLayout.iconSpacing) {
-      Image(nsImage: AppIconCache.icon(for: window.pid))
+      Image(nsImage: icon)
         .resizable()
         .frame(width: SwitcherLayout.iconSize, height: SwitcherLayout.iconSize)
       Text(window.displayTitle)

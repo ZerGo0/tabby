@@ -28,6 +28,13 @@ tasks:
       - swift build
       - swift Scripts/smoke-test.swift .build/debug/Tabby {{.CLI_ARGS}}
 
+  preview:
+    desc: Render the README preview into docs/preview.png
+    env:
+      TABBY_PREVIEW_OUT: "{{.ROOT_DIR}}/docs/preview.png"
+    cmds:
+      - swift test --filter ReadmePreviewTests
+
   bundle:
     desc: Build the release app bundle
     cmds:
