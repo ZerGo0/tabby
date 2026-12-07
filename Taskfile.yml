@@ -1,0 +1,53 @@
+version: "3"
+
+tasks:
+  default:
+    desc: Build Tabby
+    cmds:
+      - task: build
+
+  build:
+    desc: Build the debug executable
+    cmds:
+      - swift build
+
+  test:
+    desc: Run the unit tests
+    cmds:
+      - swift test
+
+  list:
+    desc: Print the windows Tabby would show, as JSON
+    cmds:
+      - swift build
+      - .build/debug/Tabby --list
+
+  smoke:
+    desc: Switch real windows with Control+Tab and check the result. Do not use the keyboard or mouse while it runs.
+    cmds:
+      - swift build
+      - swift Scripts/smoke-test.swift .build/debug/Tabby {{.CLI_ARGS}}
+
+  bundle:
+    desc: Build the release app bundle
+    cmds:
+      - ./Scripts/build-app.sh
+
+  install:
+    desc: Build and install Tabby for everyday use
+    silent: true
+    cmds:
+      - task: bundle
+      - pkill -x Tabby || true
+      - sleep 0.2
+      - mkdir -p "$HOME/Applications"
+      - rm -rf "$HOME/Applications/Tabby.app"
+      - cp -R "dist/Tabby.app" "$HOME/Applications/Tabby.app"
+      - open "$HOME/Applications/Tabby.app"
+      - echo "Installed $HOME/Applications/Tabby.app"
+
+  clean:
+    desc: Remove SwiftPM and packaged build output
+    cmds:
+      - swift package clean
+      - rm -rf dist
