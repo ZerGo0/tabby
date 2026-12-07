@@ -70,6 +70,21 @@ tasks:
         mv "{{.DEST}}.new" "{{.DEST}}"
         if $running; then open "{{.DEST}}"; fi
 
+  aislop:
+    desc: Run agent quality gates on current changes
+    cmds:
+      - quality-gates run
+
+  ai-cleanup:
+    desc: Replace AI typography in repository files with plain ASCII
+    cmds:
+      - quality-gates cleanup
+
+  aislop:setup:
+    desc: Install llama.cpp and the shared Slopo model/runtime
+    cmds:
+      - quality-gates setup
+
   clean:
     desc: Remove SwiftPM and packaged build output
     cmds:

@@ -1,0 +1,8 @@
+# Repository metadata, generated output, and local build artifacts.
+.git/
+.aislop/
+.fallow/
+.slopo/
+.task/
+.build/
+dist/
