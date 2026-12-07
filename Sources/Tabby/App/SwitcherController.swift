@@ -5,7 +5,7 @@ final class SwitcherController {
   private static let refreshDelay: Duration = .milliseconds(200)
 
   private let tracker: WindowTracker
-  private let settings: Settings
+  private let store: SettingsStore
   private let model = SwitcherModel()
   private let hotKeys = HotKeys()
   private lazy var panel = SwitcherPanel(model: model) { [weak self] index in
@@ -13,21 +13,44 @@ final class SwitcherController {
     self?.commit()
   }
   private var isShowing = false
+  private var registeredShortcut: Shortcut?
 
-  init(tracker: WindowTracker, settings: Settings) {
+  init(tracker: WindowTracker, store: SettingsStore) {
     self.tracker = tracker
-    self.settings = settings
+    self.store = store
   }
 
-  func start() throws {
+  func start() {
     hotKeys.onAction = { [weak self] action in self?.handle(action) }
     hotKeys.onFlagsChanged = { [weak self] flags in self?.flagsChanged(flags) }
     hotKeys.onKeyDown = { [weak self] event in self?.keyDown(event) ?? false }
-    try hotKeys.start(hold: settings.holdModifier)
+    hotKeys.start()
+    updateShortcut()
+    store.onChange = { [weak self] in self?.updateShortcut() }
   }
 
+  private var shortcut: Shortcut { store.settings.shortcut }
+
   private var isHoldDown: Bool {
-    CGEventSource.flagsState(.combinedSessionState).contains(settings.holdModifier.eventFlags)
+    CGEventSource.flagsState(.combinedSessionState).contains(shortcut.eventFlags)
+  }
+
+  private func updateShortcut() {
+    guard !store.isRecordingShortcut else {
+      hotKeys.unregister()
+      registeredShortcut = nil
+      return
+    }
+    guard registeredShortcut != shortcut else { return }
+    do {
+      try hotKeys.register(shortcut)
+      registeredShortcut = shortcut
+      store.shortcutError = nil
+    } catch {
+      registeredShortcut = nil
+      store.shortcutError = "Another app uses this shortcut. Choose a different one."
+      Trace.log("error", ["message": error.localizedDescription])
+    }
   }
 
   private var mouseScreen: NSScreen? {
@@ -71,7 +94,7 @@ final class SwitcherController {
   }
 
   private func flagsChanged(_ flags: NSEvent.ModifierFlags) {
-    guard isShowing, !flags.contains(settings.holdModifier.modifierFlags) else { return }
+    guard isShowing, !flags.contains(shortcut.modifierFlags) else { return }
     commit()
   }
 

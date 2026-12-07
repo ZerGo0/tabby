@@ -1,54 +1,67 @@
 import AppKit
-import ServiceManagement
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private static let trustPollInterval: TimeInterval = 1
-  private static let accessibilitySettingsURL = URL(
-    string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!
 
-  private let settings = Settings()
+  private let store = SettingsStore()
+  private lazy var settingsWindow = SettingsWindowController(store: store)
   private var tracker: WindowTracker?
   private var controller: SwitcherController?
   private var statusItem: NSStatusItem?
   private var trustTimer: Timer?
-  private var problem: String?
 
   func applicationDidFinishLaunching(_ notification: Notification) {
-    statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-    statusItem?.button?.image = MenuBarIcon.make()
-    if AXIsProcessTrusted() {
+    NSApp.mainMenu = makeMainMenu()
+    let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    statusItem.button?.image = MenuBarIcon.make()
+    let menu = NSMenu()
+    menu.delegate = self
+    statusItem.menu = menu
+    self.statusItem = statusItem
+    if AccessibilityAccess.isGranted {
       start()
     } else {
-      problem = "Allow Accessibility access to start Tabby"
-      AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
+      AccessibilityAccess.prompt()
       trustTimer = Timer.scheduledTimer(withTimeInterval: Self.trustPollInterval, repeats: true) {
         [weak self] _ in
         MainActor.assumeIsolated { self?.startWhenTrusted() }
       }
     }
-    rebuildMenu()
+  }
+
+  func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+    openSettings()
+    return false
+  }
+
+  func menuNeedsUpdate(_ menu: NSMenu) {
+    menu.removeAllItems()
+    if !AccessibilityAccess.isGranted {
+      menu.addItem(NSMenuItem(title: "Allow Accessibility access to start Tabby", action: nil, keyEquivalent: ""))
+      menu.addItem(item("Open Privacy Settings…", #selector(openAccessibilitySettings)))
+      menu.addItem(.separator())
+    } else if let error = store.shortcutError {
+      menu.addItem(NSMenuItem(title: error, action: nil, keyEquivalent: ""))
+      menu.addItem(.separator())
+    }
+    menu.addItem(item("Settings…", #selector(openSettings), key: ","))
+    menu.addItem(.separator())
+    menu.addItem(item("Quit Tabby", #selector(quit), key: "q"))
   }
 
   private func startWhenTrusted() {
-    guard AXIsProcessTrusted() else { return }
+    guard AccessibilityAccess.isGranted else { return }
     trustTimer?.invalidate()
     trustTimer = nil
-    problem = nil
     start()
-    rebuildMenu()
   }
 
   private func start() {
-    let tracker = WindowTracker(settings: settings)
+    let tracker = WindowTracker(store: store)
     tracker.start()
-    let controller = SwitcherController(tracker: tracker, settings: settings)
-    do {
-      try controller.start()
-    } catch {
-      problem = error.localizedDescription
-      Trace.log("error", ["message": error.localizedDescription])
-    }
+    let controller = SwitcherController(tracker: tracker, store: store)
+    controller.start()
     self.tracker = tracker
     self.controller = controller
     Task {
@@ -57,19 +70,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
   }
 
-  private func rebuildMenu() {
-    let menu = NSMenu()
-    if let problem {
-      menu.addItem(NSMenuItem(title: problem, action: nil, keyEquivalent: ""))
-      menu.addItem(item("Open Accessibility Settings…", #selector(openAccessibilitySettings)))
-      menu.addItem(.separator())
-    }
-    let launchAtLogin = item("Launch at Login", #selector(toggleLaunchAtLogin))
-    launchAtLogin.state = SMAppService.mainApp.status == .enabled ? .on : .off
-    menu.addItem(launchAtLogin)
-    menu.addItem(.separator())
-    menu.addItem(item("Quit Tabby", #selector(quit), key: "q"))
-    statusItem?.menu = menu
+  private func makeMainMenu() -> NSMenu {
+    let appMenu = NSMenu()
+    appMenu.addItem(item("Settings…", #selector(openSettings), key: ","))
+    appMenu.addItem(
+      NSMenuItem(title: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w"))
+    appMenu.addItem(.separator())
+    appMenu.addItem(item("Quit Tabby", #selector(quit), key: "q"))
+    let appItem = NSMenuItem()
+    appItem.submenu = appMenu
+    let mainMenu = NSMenu()
+    mainMenu.addItem(appItem)
+    return mainMenu
   }
 
   private func item(_ title: String, _ action: Selector, key: String = "") -> NSMenuItem {
@@ -78,21 +90,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     return item
   }
 
-  @objc private func toggleLaunchAtLogin() {
-    do {
-      if SMAppService.mainApp.status == .enabled {
-        try SMAppService.mainApp.unregister()
-      } else {
-        try SMAppService.mainApp.register()
-      }
-    } catch {
-      NSAlert(error: error).runModal()
-    }
-    rebuildMenu()
+  @objc private func openSettings() {
+    settingsWindow.show()
   }
 
   @objc private func openAccessibilitySettings() {
-    NSWorkspace.shared.open(Self.accessibilitySettingsURL)
+    AccessibilityAccess.openSettings()
   }
 
   @objc private func quit() {

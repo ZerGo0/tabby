@@ -8,7 +8,7 @@ enum ListCommand {
       exit(1)
     }
     let clock = ContinuousClock()
-    let tracker = WindowTracker(settings: Settings())
+    let tracker = WindowTracker(store: SettingsStore())
     let startup = await clock.measure {
       tracker.start()
       await tracker.discoverOffSpaceWindows()

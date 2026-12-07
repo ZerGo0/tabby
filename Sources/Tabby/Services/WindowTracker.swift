@@ -20,14 +20,14 @@ final class WindowTracker {
     kAXWindowCreatedNotification, kAXFocusedWindowChangedNotification,
   ]
 
-  private let settings: Settings
+  private let store: SettingsStore
   private var apps: [pid_t: TrackedApp] = [:]
   private var windowRecency: [CGWindowID] = []
   private var appRecency: [pid_t] = []
   private var workspaceObservers: [NSObjectProtocol] = []
 
-  init(settings: Settings) {
-    self.settings = settings
+  init(store: SettingsStore) {
+    self.store = store
   }
 
   func start() {
@@ -52,6 +52,7 @@ final class WindowTracker {
 
   func snapshot() -> [SwitcherWindow] {
     syncRunningApps()
+    let settings = store.settings
     var items: [SwitcherWindow] = []
     for tracked in apps.values {
       let app = tracked.app

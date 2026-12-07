@@ -17,5 +17,5 @@
 ## Diagnose the app
 
 - `.build/debug/Tabby --list` prints the windows Tabby would show as JSON, with the startup and snapshot times in milliseconds. Compare it with the real windows when a window is missing or shown twice.
-- `Tabby -trace YES` writes one JSON line to stderr for each event: `ready`, `shown` (items, selection, and panel frame), `command`, `focus`, `cancel`, and `error`. Add `-holdModifier control` to test next to an installed copy that uses Option.
+- `Tabby -trace YES` writes one JSON line to stderr for each event: `ready`, `shown` (items, selection, and panel frame), `command`, `focus`, `cancel`, and `error`. Add `-shortcutModifiers '(control)'` to test next to an installed copy that uses Option.
 - Window filters follow AltTab (`src/logic/WindowDiscriminator.swift` and `src/logic/Windows.swift` in [alt-tab-macos](https://github.com/lwouis/alt-tab-macos)). Check its rules before you change which windows Tabby shows.

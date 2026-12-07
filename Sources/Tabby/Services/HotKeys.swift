@@ -18,14 +18,12 @@ final class HotKeys {
   private var eventHandler: EventHandlerRef?
   private var monitors: [Any] = []
 
-  func start(hold: HoldModifier) throws {
+  func start() {
     var eventType = EventTypeSpec(
       eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
     InstallEventHandler(
       GetApplicationEventTarget(), Self.eventHandlerCallback, 1, &eventType,
       Unmanaged.passUnretained(self).toOpaque(), &eventHandler)
-    try register(.next, modifiers: hold.carbonModifiers)
-    try register(.previous, modifiers: hold.carbonModifiers | UInt32(shiftKey))
 
     let global = NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
       let flags = event.modifierFlags
@@ -43,10 +41,27 @@ final class HotKeys {
     monitors = [global, localFlags, localKeys].compactMap { $0 }
   }
 
-  private func register(_ action: Action, modifiers: UInt32) throws {
+  func register(_ shortcut: Shortcut) throws {
+    unregister()
+    do {
+      try register(.next, keyCode: shortcut.keyCode, modifiers: shortcut.carbonModifiers)
+      try register(
+        .previous, keyCode: shortcut.keyCode, modifiers: shortcut.carbonModifiers | UInt32(shiftKey))
+    } catch {
+      unregister()
+      throw error
+    }
+  }
+
+  func unregister() {
+    hotKeyRefs.forEach { UnregisterEventHotKey($0) }
+    hotKeyRefs.removeAll()
+  }
+
+  private func register(_ action: Action, keyCode: Int, modifiers: UInt32) throws {
     var ref: EventHotKeyRef?
     let status = RegisterEventHotKey(
-      UInt32(kVK_Tab), modifiers, EventHotKeyID(signature: Self.signature, id: action.rawValue),
+      UInt32(keyCode), modifiers, EventHotKeyID(signature: Self.signature, id: action.rawValue),
       GetApplicationEventTarget(), 0, &ref)
     guard status == noErr, let ref else {
       throw NSError(

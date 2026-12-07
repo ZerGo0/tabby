@@ -1,52 +1,41 @@
-import AppKit
-import Carbon.HIToolbox
+import Foundation
 
-enum HoldModifier: String, Sendable {
-  case option, control, command
-
-  var modifierFlags: NSEvent.ModifierFlags {
-    switch self {
-    case .option: .option
-    case .control: .control
-    case .command: .command
-    }
+struct Settings: Equatable, Sendable {
+  private enum Key {
+    static let shortcutKeyCode = "shortcutKeyCode"
+    static let shortcutModifiers = "shortcutModifiers"
+    static let hiddenApps = "hiddenApps"
+    static let hiddenWhenWindowless = "hiddenWhenWindowless"
   }
 
-  var eventFlags: CGEventFlags {
-    switch self {
-    case .option: .maskAlternate
-    case .control: .maskControl
-    case .command: .maskCommand
-    }
-  }
-
-  var carbonModifiers: UInt32 {
-    switch self {
-    case .option: UInt32(optionKey)
-    case .control: UInt32(controlKey)
-    case .command: UInt32(cmdKey)
-    }
-  }
-}
-
-struct Settings: Sendable {
-  static let defaultHiddenApps: Set<String> = [
-    "com.McAfee.McAfeeSafariHost",
-    "com.electron.aqua-voice",
-  ]
   static let defaultHiddenWhenWindowless: Set<String> = ["com.apple.finder"]
 
-  var holdModifier: HoldModifier
+  var shortcut: Shortcut
   var hiddenApps: Set<String>
   var hiddenWhenWindowless: Set<String>
 
   init(defaults: UserDefaults = .standard) {
-    holdModifier =
-      defaults.string(forKey: "holdModifier").flatMap(HoldModifier.init(rawValue:)) ?? .option
-    hiddenApps = defaults.stringArray(forKey: "hiddenApps").map(Set.init) ?? Self.defaultHiddenApps
+    shortcut = Self.shortcut(from: defaults) ?? .switcherDefault
+    hiddenApps = defaults.stringArray(forKey: Key.hiddenApps).map(Set.init) ?? []
     hiddenWhenWindowless =
-      defaults.stringArray(forKey: "hiddenWhenWindowless").map(Set.init)
+      defaults.stringArray(forKey: Key.hiddenWhenWindowless).map(Set.init)
       ?? Self.defaultHiddenWhenWindowless
+  }
+
+  func save(to defaults: UserDefaults) {
+    defaults.set(shortcut.keyCode, forKey: Key.shortcutKeyCode)
+    defaults.set(shortcut.orderedModifiers.map(\.rawValue), forKey: Key.shortcutModifiers)
+    defaults.set(hiddenApps.sorted(), forKey: Key.hiddenApps)
+    defaults.set(hiddenWhenWindowless.sorted(), forKey: Key.hiddenWhenWindowless)
+  }
+
+  private static func shortcut(from defaults: UserDefaults) -> Shortcut? {
+    guard let names = defaults.stringArray(forKey: Key.shortcutModifiers) else { return nil }
+    let modifiers = names.compactMap(ShortcutModifier.init(rawValue:))
+    guard !modifiers.isEmpty, modifiers.count == names.count else { return nil }
+    let keyCode =
+      defaults.object(forKey: Key.shortcutKeyCode) as? Int ?? Shortcut.switcherDefault.keyCode
+    return Shortcut(keyCode: keyCode, modifiers: Set(modifiers))
   }
 
   func isVisible(_ window: SwitcherWindow) -> Bool {

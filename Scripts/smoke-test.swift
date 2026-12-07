@@ -95,7 +95,7 @@ func check(_ condition: Bool, _ message: String) {
 let reader = TraceReader()
 let process = Process()
 process.executableURL = URL(fileURLWithPath: binary)
-process.arguments = ["-holdModifier", "control", "-trace", "YES"]
+process.arguments = ["-shortcutModifiers", "(control)", "-trace", "YES"]
 let pipe = Pipe()
 process.standardError = pipe
 pipe.fileHandleForReading.readabilityHandler = { reader.append($0.availableData) }
