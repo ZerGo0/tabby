@@ -33,18 +33,35 @@ tasks:
     cmds:
       - ./Scripts/build-app.sh
 
-  install:
-    desc: Build and install Tabby for everyday use
-    silent: true
+  install:app:
+    desc: Build the app and install it to /Applications
+    vars:
+      SRC: dist/Tabby.app
+      DEST: /Applications/Tabby.app
+      BUNDLE_ID: com.zergo0.tabby
+      PROCESS: "{{.DEST}}/Contents/MacOS/Tabby"
+      QUIT_TIMEOUT_SECONDS: 30
     cmds:
       - task: bundle
-      - pkill -x Tabby || true
-      - sleep 0.2
-      - mkdir -p "$HOME/Applications"
-      - rm -rf "$HOME/Applications/Tabby.app"
-      - cp -R "dist/Tabby.app" "$HOME/Applications/Tabby.app"
-      - open "$HOME/Applications/Tabby.app"
-      - echo "Installed $HOME/Applications/Tabby.app"
+      - test ! -e "{{.DEST}}.new" || trash "{{.DEST}}.new"
+      - ditto "{{.SRC}}" "{{.DEST}}.new"
+      - |
+        running=false
+        if pgrep -qf "{{.PROCESS}}"; then
+          running=true
+          osascript -e 'tell application id "{{.BUNDLE_ID}}" to quit'
+          for _ in $(seq {{.QUIT_TIMEOUT_SECONDS}}); do
+            pgrep -qf "{{.PROCESS}}" || break
+            sleep 1
+          done
+          if pgrep -qf "{{.PROCESS}}"; then
+            echo "Tabby did not quit. Quit it from the menu bar, then run the install again."
+            exit 1
+          fi
+        fi
+        test ! -e "{{.DEST}}" || trash "{{.DEST}}"
+        mv "{{.DEST}}.new" "{{.DEST}}"
+        if $running; then open "{{.DEST}}"; fi
 
   clean:
     desc: Remove SwiftPM and packaged build output
